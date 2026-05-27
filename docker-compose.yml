@@ -1,0 +1,148 @@
+version: '3.9'
+
+services:
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.0
+    container_name: mobility-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+    networks:
+      - mobility-net
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "2181"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.0
+    container_name: mobility-kafka
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_NUM_PARTITIONS: 12
+    networks:
+      - mobility-net
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  kafka-init:
+    image: confluentinc/cp-kafka:7.6.0
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks:
+      - mobility-net
+    entrypoint: ["/bin/sh", "-c"]
+    command: |
+      "
+      kafka-topics --create --if-not-exists --bootstrap-server kafka:29092 \
+        --replication-factor 1 --partitions 12 --topic vehicle-location-updates
+      kafka-topics --create --if-not-exists --bootstrap-server kafka:29092 \
+        --replication-factor 1 --partitions 12 --topic vehicle-location-updates-dlq
+      kafka-topics --create --if-not-exists --bootstrap-server kafka:29092 \
+        --replication-factor 1 --partitions 6 --topic ride-events
+      kafka-topics --create --if-not-exists --bootstrap-server kafka:29092 \
+        --replication-factor 1 --partitions 6 --topic payment-events
+      kafka-topics --create --if-not-exists --bootstrap-server kafka:29092 \
+        --replication-factor 1 --partitions 6 --topic vehicle-status-changes
+      exit 0
+      "
+
+  redis:
+    image: redis:7.2-alpine
+    container_name: mobility-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
+    networks:
+      - mobility-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mysql-user:
+    image: mysql:8.3
+    container_name: mobility-mysql-user
+    ports:
+      - "3307:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: user_db
+    networks:
+      - mobility-net
+    volumes:
+      - mysql-user-data:/var/lib/mysql
+    command: --default-authentication-plugin=mysql_native_password
+
+  mysql-vehicle:
+    image: mysql:8.3
+    container_name: mobility-mysql-vehicle
+    ports:
+      - "3308:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: vehicle_db
+    networks:
+      - mobility-net
+    volumes:
+      - mysql-vehicle-data:/var/lib/mysql
+    command: --default-authentication-plugin=mysql_native_password
+
+  mysql-ride:
+    image: mysql:8.3
+    container_name: mobility-mysql-ride
+    ports:
+      - "3309:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: ride_db
+    networks:
+      - mobility-net
+    volumes:
+      - mysql-ride-data:/var/lib/mysql
+    command: --default-authentication-plugin=mysql_native_password
+
+  mysql-payment:
+    image: mysql:8.3
+    container_name: mobility-mysql-payment
+    ports:
+      - "3310:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: payment_db
+    networks:
+      - mobility-net
+    volumes:
+      - mysql-payment-data:/var/lib/mysql
+    command: --default-authentication-plugin=mysql_native_password
+
+volumes:
+  mysql-user-data:
+  mysql-vehicle-data:
+  mysql-ride-data:
+  mysql-payment-data:
+
+networks:
+  mobility-net:
+    driver: bridge

@@ -1,0 +1,46 @@
+syntax = "proto3";
+
+package com.mobility.grpc;
+
+option java_multiple_files = true;
+option java_package = "com.mobility.grpc";
+option java_outer_classname = "VehicleProto";
+
+service VehicleGrpcService {
+  rpc GetVehicle(GetVehicleRequest) returns (VehicleResponse);
+  rpc UpdateVehicleStatus(UpdateStatusRequest) returns (VehicleResponse);
+  rpc ListVehicles(ListVehiclesRequest) returns (ListVehiclesResponse);
+}
+
+message GetVehicleRequest {
+  string vehicle_id = 1;
+}
+
+message VehicleResponse {
+  string vehicle_id = 1;
+  string type = 2;
+  string plate_number = 3;
+  string status = 4;
+  double battery_level = 5;
+  double latitude = 6;
+  double longitude = 7;
+  int64 created_at = 8;
+  int64 updated_at = 9;
+}
+
+message UpdateStatusRequest {
+  string vehicle_id = 1;
+  string status = 2;
+  double battery_level = 3;
+}
+
+message ListVehiclesRequest {
+  string status = 1;
+  int32 page = 2;
+  int32 size = 3;
+}
+
+message ListVehiclesResponse {
+  repeated VehicleResponse vehicles = 1;
+  int64 total = 2;
+}

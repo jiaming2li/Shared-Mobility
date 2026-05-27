@@ -1,0 +1,16 @@
+target/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+*.log
+*.class
+*.jar
+*.war
+.gradle/
+build/
+bin/
+logs/
+.env
+*.env
+node_modules/

@@ -1,0 +1,52 @@
+syntax = "proto3";
+
+package com.mobility.grpc;
+
+option java_multiple_files = true;
+option java_package = "com.mobility.grpc";
+option java_outer_classname = "LocationProto";
+
+service LocationService {
+  rpc GetVehicleLocation(GetLocationRequest) returns (LocationResponse);
+  rpc GetNearbyVehicles(NearbyRequest) returns (NearbyResponse);
+  rpc StreamLocationUpdates(StreamRequest) returns (stream LocationResponse);
+}
+
+message GetLocationRequest {
+  string vehicle_id = 1;
+}
+
+message LocationResponse {
+  string vehicle_id = 1;
+  double latitude = 2;
+  double longitude = 3;
+  double speed = 4;
+  double heading = 5;
+  double battery_level = 6;
+  int64 timestamp = 7;
+  string geohash = 8;
+}
+
+message NearbyRequest {
+  double latitude = 1;
+  double longitude = 2;
+  double radius_km = 3;
+  int32 limit = 4;
+}
+
+message NearbyResponse {
+  repeated NearbyVehicle vehicles = 1;
+}
+
+message NearbyVehicle {
+  string vehicle_id = 1;
+  double latitude = 2;
+  double longitude = 3;
+  double distance_km = 4;
+  double battery_level = 5;
+  string status = 6;
+}
+
+message StreamRequest {
+  string vehicle_id = 1;
+}
